@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true, "erasableSyntaxOnly": true, "verbatimModuleSyntax": true,
     "noEmit": true, "skipLibCheck": true, "resolveJsonModule": true
   },
-  "include": ["src", "test", "web"]
+  "include": ["src", "test", "web", "fixtures", "conformance"]
 }
