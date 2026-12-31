@@ -69,12 +69,13 @@ export class Klaviyo {
     return this.request('PATCH', `/flows/${id}`, { data: { type: 'flow', id, attributes: { status } } });
   }
 
-  track(metric: string, email: string, more: { properties?: Record<string, unknown>; time?: Date; profile?: Record<string, unknown> } = {}): Promise<unknown> {
+  /** Profiles are named by external_id only: with no address there is nobody a live flow could message by accident. */
+  track(metric: string, externalId: string, more: { properties?: Record<string, unknown>; time?: Date; profile?: Record<string, unknown> } = {}): Promise<unknown> {
     const { $value, ...properties } = more.properties ?? {};
     return this.request('POST', '/events', { data: { type: 'event', attributes: {
       properties, ...(typeof $value === 'number' ? { value: $value } : {}), ...(more.time ? { time: more.time.toISOString() } : {}),
       metric: { data: { type: 'metric', attributes: { name: metric } } },
-      profile: { data: { type: 'profile', attributes: { email, ...(more.profile ? { properties: more.profile } : {}) } } },
+      profile: { data: { type: 'profile', attributes: { external_id: externalId, ...(more.profile ? { properties: more.profile } : {}) } } },
     } } });
   }
 

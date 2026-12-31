@@ -5,33 +5,44 @@ export const HOUR = 60 * MINUTE;
 export const DAY = 24 * HOUR;
 
 const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
-const formats = new Map<string, Intl.DateTimeFormat>();
-
 type Wall = { y: number; mo: number; d: number; h: number; mi: number; s: number };
 
-export function wallClock(at: number, timezone: string): Wall {
-  let format = formats.get(timezone);
-  if (!format) {
-    format = new Intl.DateTimeFormat('en-US', {
-      timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric',
-      hour: 'numeric', minute: 'numeric', second: 'numeric',
-    });
-    formats.set(timezone, format);
+const formats = new Map<string, Intl.DateTimeFormat>();
+const offsets = new Map<string, Map<number, number>>();
+const QUARTER = 15 * MINUTE;
+
+/** Offset from UTC in ms. Asking Intl is slow and a search asks millions of times, so answers are kept per quarter hour, the finest step any zone changes on. */
+function offsetAt(at: number, timezone: string): number {
+  let known = offsets.get(timezone);
+  if (!known) offsets.set(timezone, known = new Map());
+  const quarter = Math.floor(at / QUARTER);
+  let offset = known.get(quarter);
+  if (offset === undefined) {
+    let format = formats.get(timezone);
+    if (!format) {
+      format = new Intl.DateTimeFormat('en-US', {
+        timeZone: timezone, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric',
+      });
+      formats.set(timezone, format);
+    }
+    const p: Record<string, number> = {};
+    for (const part of format.formatToParts(quarter * QUARTER)) if (part.type !== 'literal') p[part.type] = Number(part.value);
+    offset = Date.UTC(p.year!, p.month! - 1, p.day!, p.hour!, p.minute!, p.second!) - quarter * QUARTER;
+    known.set(quarter, offset);
   }
-  const part: Record<string, number> = {};
-  for (const p of format.formatToParts(at)) if (p.type !== 'literal') part[p.type] = Number(p.value);
-  return { y: part.year!, mo: part.month!, d: part.day!, h: part.hour!, mi: part.minute!, s: part.second! };
+  return offset;
+}
+
+export function wallClock(at: number, timezone: string): Wall {
+  const local = new Date(at + offsetAt(at, timezone));
+  return { y: local.getUTCFullYear(), mo: local.getUTCMonth() + 1, d: local.getUTCDate(), h: local.getUTCHours(), mi: local.getUTCMinutes(), s: local.getUTCSeconds() };
 }
 
 /** The instant a wall clock in `timezone` reads this date and time. A time skipped by DST lands just after the gap. */
 export function fromWallClock(w: Wall, timezone: string): number {
   const asUtc = Date.UTC(w.y, w.mo - 1, w.d, w.h, w.mi, w.s);
-  const offsetAt = (at: number) => {
-    const c = wallClock(at, timezone);
-    return Date.UTC(c.y, c.mo - 1, c.d, c.h, c.mi, c.s) - Math.floor(at / 1000) * 1000;
-  };
-  const first = asUtc - offsetAt(asUtc);
-  const second = asUtc - offsetAt(first);
+  const first = asUtc - offsetAt(asUtc, timezone);
+  const second = asUtc - offsetAt(first, timezone);
   if (first === second) return first;
   const c = wallClock(second, timezone);
   return c.h === w.h && c.mi === w.mi ? second : Math.max(first, second);

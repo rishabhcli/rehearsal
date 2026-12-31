@@ -2,8 +2,8 @@ import type { Action, Condition, FlowDefinition } from '../src/types.ts';
 import { all, did, split, wait, zeroSinceStart } from '../fixtures/build.ts';
 
 /**
- * Small flows that run on Klaviyo's real engine in a few minutes. Each step that matters adds a mark to the
- * profile's `marks` list, so what really happened can be read back without sending anyone an email.
+ * Small flows that run on Klaviyo's real engine in a few minutes. Each step that matters sets a
+ * property named after itself, so what really happened can be read back without sending anyone an email.
  */
 export type Scenario = {
   id: string; asks: string;
@@ -13,9 +13,9 @@ export type Scenario = {
   properties?: Record<string, unknown>;
 };
 
-export const mark = (id: string, next: string | null, value = id): Action => ({
+export const mark = (id: string, next: string | null): Action => ({
   id, type: 'update-profile', links: { next },
-  data: { status: 'live', profile_operations: [{ operator: 'create', property_type: 'list', property_operation: 'add', property_key: 'marks', property_value: value }] },
+  data: { status: 'live', profile_operations: [{ operator: 'create', property_type: 'string', property_key: `properties['mark_${id}']`, property_value: 'ran' }] },
 });
 const minutes = (id: string, next: string | null, value: number) => wait(id, next, { unit: 'minutes', value });
 const flow = (metric: string, actions: Action[], profile_filter: FlowDefinition['profile_filter'] = null): FlowDefinition => ({

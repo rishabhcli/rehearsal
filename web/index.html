@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rehearsal: pre-launch tests for Klaviyo flows</title>
+<meta name="description" content="Rehearsal plays invented customers through every Klaviyo flow at once and finds the one who gets the wrong message.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><rect width='16' height='16' rx='3' fill='%2316181d'/><path d='M3 8h4l2-3h4M7 8l2 3h4' stroke='white' stroke-width='1.6' fill='none'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Rehearsal</h1>
+  <p id="about"></p>
+  <div class="actions">
+    <label class="button" for="file">Open your account</label>
+    <input id="file" type="file" accept="application/json,.json">
+    <a class="button" href="https://github.com/rishabhcli/rehearsal">Code</a>
+  </div>
+</header>
+<div id="layout">
+  <nav aria-label="Rules" id="rules"></nav>
+  <main id="main" aria-live="polite"><p class="quiet">Inventing customers…</p></main>
+</div>
+<script type="module" src="app.js"></script>
+</body>
+</html>
