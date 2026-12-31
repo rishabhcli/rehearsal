@@ -23,7 +23,7 @@ Each flow looks right by itself. Today you find these when a customer writes in.
 1. **Pull.** `rehearsal pull` saves every flow definition, metric name and list name. It never asks Klaviyo for a profile or an event.
 2. **Search.** Rehearsal works out what is worth varying from the account itself: the metrics that start or steer flows, the values its filters compare against, and the moments just before, at and after each delay ends. It invents customers from those pieces and runs each one through every flow on a virtual clock.
 3. **Shrink.** When a customer breaks a rule, Rehearsal removes everything that does not matter. What is left is usually two events and a gap.
-4. **Fix.** It proposes a change to the flow, searches again with that change in place, and only then says the change works. `rehearsal fix --push` saves the corrected flows to Klaviyo as new drafts. It never edits a live flow.
+4. **Fix.** It proposes a change to the flow, searches again with that change in place, using customers the problem was not found on, and only then says the change works. `rehearsal fix --push` saves the corrected flows to Klaviyo as new drafts. It never edits a live flow.
 
 Rules are suggested from the flows (cart flows go quiet after an order, a buyer gets the order email, no more than 3 emails in 24 hours, every message can reach somebody) and live in a JSON file you can edit.
 

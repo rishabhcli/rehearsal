@@ -6,7 +6,7 @@ import { search } from '../src/search.ts';
 import { store } from '../fixtures/store.ts';
 
 const rules = suggestRules(store);
-const options = { runs: 2500 };
+const options = {};
 
 test('the sample store: every planted flaw is found', () => {
   const report = search(store, rules, options);
@@ -34,4 +34,12 @@ test('applying every fix leaves the store with nothing broken', () => {
   assert.deepEqual(report.findings.map((f) => f.rule.id), []);
   assert.deepEqual(report.unreachable, []);
   assert.ok(applied.length >= 4);
+});
+
+test('the fixes hold for other seeds too, not only the one that found the flaws', () => {
+  const { account: fixed } = applyFixes(store, rules, options);
+  for (let seed = 2; seed <= 12; seed++) {
+    const report = search(fixed, rules, { seed });
+    assert.deepEqual([...report.findings.map((f) => f.violation.says), ...report.unreachable.map((u) => u.rule.id)], [], `seed ${seed}`);
+  }
 });

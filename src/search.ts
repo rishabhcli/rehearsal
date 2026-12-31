@@ -17,6 +17,8 @@ export type Report = {
 };
 export type SearchOptions = Options & { runs?: number; seed?: number; start?: number; onProgress?: (tried: number) => void };
 
+export const RUNS = 20_000;
+
 /** Small seeded generator (mulberry32), so any finding can be reproduced from the seed. */
 export function random(seed: number) {
   let a = seed >>> 0;
@@ -167,7 +169,7 @@ export function shrink(rule: Rule, account: Account, found: Customer, options: O
 
 /** Invents customers until each rule is broken or the budget runs out, then shrinks what it found. */
 export function search(account: Account, rules: Rule[], options: SearchOptions = {}): Report {
-  const { runs = 5_000, seed = 1, start = Date.UTC(2027, 0, 4), include = 'live' } = options;
+  const { runs = RUNS, seed = 1, start = Date.UTC(2027, 0, 4), include = 'live' } = options;
   const letters = alphabet(account, include);
   const r = random(seed);
   const open = new Map(rules.map((x) => [x.id, x]));

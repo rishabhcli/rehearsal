@@ -6,7 +6,7 @@ import { applyFixes } from './fix.ts';
 import { Klaviyo, KlaviyoError, forCreate } from './klaviyo.ts';
 import { print } from './report.ts';
 import { describeRule, suggestRules, type Rule } from './rules.ts';
-import { search } from './search.ts';
+import { RUNS, search } from './search.ts';
 import type { Account } from './types.ts';
 
 const HELP = `rehearsal: pre-launch tests for Klaviyo flows
@@ -20,7 +20,7 @@ const HELP = `rehearsal: pre-launch tests for Klaviyo flows
   --account <file>   snapshot to use (default .rehearsal/account.json)
   --rules <file>     rules to use (default rehearsal.json, or suggested ones when it does not exist)
   --drafts           also run draft flows, to test them before they go live
-  --runs <n>         customers to invent (default 5000)
+  --runs <n>         customers to invent (default 20000)
   --seed <n>         repeat an earlier search (default 1)
   --json             print the full result as JSON
 
@@ -30,7 +30,7 @@ Exit code 1 means a rule was broken or a message cannot reach anyone.`;
 
 const { values: o, positionals: [command] } = parseArgs({ allowPositionals: true, options: {
   account: { type: 'string', default: '.rehearsal/account.json' }, rules: { type: 'string', default: 'rehearsal.json' },
-  drafts: { type: 'boolean', default: false }, runs: { type: 'string', default: '5000' }, seed: { type: 'string', default: '1' },
+  drafts: { type: 'boolean', default: false }, runs: { type: 'string', default: String(RUNS) }, seed: { type: 'string', default: '1' },
   json: { type: 'boolean', default: false }, push: { type: 'boolean', default: false }, help: { type: 'boolean', short: 'h', default: false },
 } });
 const include = o.drafts ? 'all' : 'live';

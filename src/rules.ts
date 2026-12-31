@@ -4,7 +4,7 @@ import { DAY, HOUR } from './time.ts';
 /** A promise the account should keep for every customer. Stored in rehearsal.json, next to the snapshot. */
 export type Rule =
   | { id: string; rule: 'quiet-after'; flow: string; metric: string; forDays?: number }
-  | { id: string; rule: 'max-messages'; channel?: Channel; max: number; hours: number }
+  | { id: string; rule: 'max-messages'; channel?: Channel; max: number; hours: number; /** Messages people are owed, such as an order email, which should not use up the limit. */ except?: string[] }
   | { id: string; rule: 'not-both'; messages: [string, string]; hours: number }
   | { id: string; rule: 'always-gets'; metric: string; message: string; hours: number }
   | { id: string; rule: 'reachable'; message: string };
@@ -29,7 +29,7 @@ export function broken(rule: Rule, account: Account, customer: Customer, steps: 
       return null;
     }
     case 'max-messages': {
-      const list = sent.filter((s) => !rule.channel || s.channel === rule.channel);
+      const list = sent.filter((s) => (!rule.channel || s.channel === rule.channel) && !rule.except?.includes(s.action ?? ''));
       for (let i = rule.max; i < list.length; i++) {
         const window = list.slice(i - rule.max, i + 1);
         const span = window.at(-1)!.at - window[0]!.at;
@@ -76,7 +76,7 @@ export function describeRule(rule: Rule, account: Account): string {
   const flow = (id: string) => account.flows.find((f) => f.id === id)?.name ?? id;
   switch (rule.rule) {
     case 'quiet-after': return `${flow(rule.flow)} goes quiet after ${account.metrics[rule.metric] ?? rule.metric}`;
-    case 'max-messages': return `No more than ${rule.max} ${messages(rule.channel, rule.max)} in ${rule.hours} hours`;
+    case 'max-messages': return `No more than ${rule.max} ${messages(rule.channel, rule.max)} in ${rule.hours} hours${rule.except?.length ? `, besides ${rule.except.map((id) => `"${name(account, id)}"`).join(' and ')}` : ''}`;
     case 'not-both': return `Never both "${name(account, rule.messages[0])}" and "${name(account, rule.messages[1])}" within ${rule.hours} hours`;
     case 'always-gets': return `Everyone who does ${account.metrics[rule.metric] ?? rule.metric} gets "${name(account, rule.message)}" within ${rule.hours} hour${rule.hours === 1 ? '' : 's'}`;
     case 'reachable': return `Someone can receive "${name(account, rule.message)}"`;
@@ -85,7 +85,8 @@ export function describeRule(rule: Rule, account: Account): string {
 
 /** Rules worth checking in any account, worked out from the flows themselves. */
 export function suggestRules(account: Account, include: 'live' | 'all' = 'live'): Rule[] {
-  const rules: Rule[] = [{ id: 'email-cap', rule: 'max-messages', channel: 'email', max: 3, hours: 24 }];
+  const cap: Rule & { rule: 'max-messages' } = { id: 'email-cap', rule: 'max-messages', channel: 'email', max: 3, hours: 24 };
+  const rules: Rule[] = [cap];
   const sends = (type: string) => account.flows.some((f) => f.definition.actions.some((a) => a.type === type));
   if (sends('send-sms')) rules.push({ id: 'sms-cap', rule: 'max-messages', channel: 'sms', max: 1, hours: 24 });
   const order = Object.entries(account.metrics).find(([, name]) => /^(placed order|ordered|order placed|checkout completed)$/i.test(name))?.[0];
@@ -98,6 +99,7 @@ export function suggestRules(account: Account, include: 'live' | 'all' = 'live')
     const first = f.definition.actions.find((a) => a.id === f.definition.entry_action_id);
     if (order && trigger?.type === 'metric' && trigger.id === order && first?.type === 'send-email') {
       rules.push({ id: `receipt-${first.id}`, rule: 'always-gets', metric: order, message: first.id, hours: 1 });
+      cap.except = [...(cap.except ?? []), first.id];
     }
     for (const a of f.definition.actions) {
       if (a.data?.message && a.type.startsWith('send-') && (include === 'all' || a.data.status === 'live')) rules.push({ id: `reach-${a.id}`, rule: 'reachable', message: a.id });

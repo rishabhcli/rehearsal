@@ -7,7 +7,7 @@ export type Ask = { account: Account; rules: Rule[]; include: 'live' | 'all'; ev
 export type Answer = { report: Report; /** Missing while the fixes are still being checked. */ fixes?: CheckedFix[]; ms: number; account?: Account; applied?: Fix[] };
 
 self.onmessage = ({ data }: MessageEvent<Ask>) => {
-  const options = { include: data.include, runs: 5000 };
+  const options = { include: data.include };
   const start = performance.now();
   if (data.everything) {
     const { account, applied, report } = applyFixes(data.account, data.rules, options);

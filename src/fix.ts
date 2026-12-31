@@ -71,31 +71,44 @@ export function reachableFix(account: Account, rule: Rule): Fix[] {
   return changed ? [{ rule: rule.id, flow: flow.id, fixed: flow, change: `In ${flow.name}, change the filter "${account.metrics[trigger.id ?? ''] ?? trigger.id} zero times over all time" to "since starting this flow"` }] : [];
 }
 
+const bad = (r: Report) => new Set([...r.findings.map((f) => f.rule.id), ...r.unreachable.map((u) => u.rule.id)]);
+
+/** Searches with the first seed, then with fresh customers: a fix has to hold for people it was not worked out from. */
+const FRESH = 3;
+function strictSearch(account: Account, rules: Rule[], options: SearchOptions): Report {
+  const seed = options.seed ?? 1;
+  let report = search(account, rules, { ...options, seed });
+  for (let i = 1; i < FRESH && !bad(report).size; i++) report = search(account, rules, { ...options, seed: seed + i });
+  return report;
+}
+
 /** Tries each proposal and says whether the rule now holds, and whether anything that held before stopped holding. */
 export function checkFixes(account: Account, rules: Rule[], report: Report, options: SearchOptions = {}): CheckedFix[] {
-  const bad = (r: Report) => new Set([...r.findings.map((f) => f.rule.id), ...r.unreachable.map((u) => u.rule.id)]);
   const before = bad(report);
   const fixes = [...report.findings.flatMap((f) => proposals(account, f)), ...report.unreachable.flatMap((u) => reachableFix(account, u.rule))];
   return fixes.map((fix) => {
-    const after = bad(search(replace(account, fix.fixed), rules, options));
-    return { ...fix, works: !after.has(fix.rule), breaks: [...after].filter((id) => !before.has(id)) };
+    const fixed = replace(account, fix.fixed);
+    const works = !bad(strictSearch(fixed, rules.filter((r) => r.id === fix.rule), options)).size;
+    const after = bad(search(fixed, rules, options));
+    return { ...fix, works, breaks: [...after].filter((id) => id !== fix.rule && !before.has(id)) };
   });
 }
 
-/** Merges every fix into one account. Two fixes to the same flow are combined, because each only adds or flips one thing. */
+/** Applies fixes one at a time, searching again after each, until every rule holds or there is nothing left to try. */
 export function applyFixes(account: Account, rules: Rule[], options: SearchOptions = {}): { account: Account; applied: Fix[]; report: Report } {
   let now = account;
   const applied: Fix[] = [];
-  let report = search(now, rules, options);
-  for (let round = 0; round < 12; round++) {
+  let report = strictSearch(now, rules, options);
+  for (let round = 0; round < 20; round++) {
     const next = [...report.findings.flatMap((f) => proposals(now, f)), ...report.unreachable.flatMap((u) => reachableFix(now, u.rule))]
       .find((f) => !applied.some((a) => a.change === f.change || undoes(a, f)));
     if (!next) break;
     applied.push(next);
     now = replace(now, next.fixed);
-    report = search(now, rules, options);
+    report = strictSearch(now, rules, options);
   }
   return { account: now, applied, report };
 }
 
+/** One fix wanting Smart Sending on and another wanting it off for the same message would go round in circles. */
 const undoes = (a: Fix, b: Fix) => a.change.replace(/Smart Sending (on|off)/, '') === b.change.replace(/Smart Sending (on|off)/, '');
