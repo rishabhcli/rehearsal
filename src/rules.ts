@@ -34,7 +34,7 @@ export function broken(rule: Rule, account: Account, customer: Customer, steps: 
         const window = list.slice(i - rule.max, i + 1);
         const span = window.at(-1)!.at - window[0]!.at;
         if (span < rule.hours * HOUR) {
-          return { rule: rule.id, at: window.at(-1)!.at, steps: window.map((w) => w.i), says: `${window.length} ${rule.channel ?? 'message'}${rule.channel === 'sms' ? ' messages' : 's'} in ${span === 0 ? 'the same minute' : day(span)}` };
+          return { rule: rule.id, at: window.at(-1)!.at, steps: window.map((w) => w.i), says: `${window.length} ${messages(rule.channel)} in ${span === 0 ? 'the same minute' : day(span)}` };
         }
       }
       return null;
@@ -65,6 +65,8 @@ export function broken(rule: Rule, account: Account, customer: Customer, steps: 
   }
 }
 
+const messages = (channel: Channel | undefined, n = 2) => (channel === 'email' ? 'email' : channel === 'sms' ? 'text' : channel === 'push' ? 'push notification' : 'message') + (n === 1 ? '' : 's');
+
 function name(account: Account, id: string): string {
   for (const f of account.flows) for (const a of f.definition.actions) if (a.id === id) return a.data?.message?.name ?? id;
   return id;
@@ -74,7 +76,7 @@ export function describeRule(rule: Rule, account: Account): string {
   const flow = (id: string) => account.flows.find((f) => f.id === id)?.name ?? id;
   switch (rule.rule) {
     case 'quiet-after': return `${flow(rule.flow)} goes quiet after ${account.metrics[rule.metric] ?? rule.metric}`;
-    case 'max-messages': return `No more than ${rule.max} ${rule.channel ?? ''} message${rule.max === 1 ? '' : 's'} in ${rule.hours} hours`.replace('  ', ' ');
+    case 'max-messages': return `No more than ${rule.max} ${messages(rule.channel, rule.max)} in ${rule.hours} hours`;
     case 'not-both': return `Never both "${name(account, rule.messages[0])}" and "${name(account, rule.messages[1])}" within ${rule.hours} hours`;
     case 'always-gets': return `Everyone who does ${account.metrics[rule.metric] ?? rule.metric} gets "${name(account, rule.message)}" within ${rule.hours} hour${rule.hours === 1 ? '' : 's'}`;
     case 'reachable': return `Someone can receive "${name(account, rule.message)}"`;

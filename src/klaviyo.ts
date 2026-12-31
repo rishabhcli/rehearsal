@@ -101,12 +101,14 @@ function toFlow(r: Resource): Flow {
   return { id: r.id, name: a.name, status: a.status, definition: a.definition };
 }
 
-/** Turns a definition read from Klaviyo into one that can be sent to Create Flow: ids become temporary ids. */
-export function forCreate(definition: FlowDefinition): unknown {
+/** Turns a definition read from Klaviyo into one that can be sent to Create Flow: ids become temporary ids. Pass a status to put every step in it. */
+export function forCreate(definition: FlowDefinition, status?: Status): unknown {
   return { ...definition, actions: definition.actions.map(({ id, ...a }) => {
-    const message = a.data?.message;
-    if (!message) return { temporary_id: id, ...a };
-    const { id: _, ...rest } = message;
-    return { temporary_id: id, ...a, data: { ...a.data, message: rest } };
+    const data = a.data && { ...a.data, ...(status && 'status' in a.data ? { status } : {}) };
+    if (data?.message) {
+      const { id: _, ...message } = data.message;
+      data.message = message;
+    }
+    return { temporary_id: id, ...a, ...(data ? { data } : {}) };
   }) };
 }

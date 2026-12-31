@@ -96,24 +96,16 @@ function renderMain() {
     const steps = simulate(account, customer, { include });
     const violation = broken(rule, account, customer, steps);
     out.push(el('h2', { className: violation ? 'bad' : 'good' }, violation ? `${violation.says.replace(/\.$/, '')}.` : 'This customer is fine.'));
-    out.push(lanes(customer, steps, violation?.steps ?? []), editor(customer), log(customer, steps, violation?.steps ?? []));
+    out.push(lanes(customer, steps, violation?.steps ?? []), fixesFor(fixes), editor(customer), log(customer, steps, violation?.steps ?? []));
   } else if (dead) {
     out.push(el('h2', { className: 'bad' }, 'Nobody ever received it.'));
     out.push(el('p', {}, dead.reasons.length ? 'What stopped them:' : 'No customer got as far as this step.'));
-    out.push(el('ul', { className: 'reasons' }, ...dead.reasons.map(([why, n]) => el('li', {}, el('b', {}, n.toLocaleString()), ` ${why}`))));
+    out.push(el('ul', { className: 'reasons' }, ...dead.reasons.map(([why, n]) => el('li', {}, el('b', {}, n.toLocaleString()), ` ${why}`))), fixesFor(fixes));
   } else {
     out.push(el('h2', { className: 'good' }, rule.rule === 'reachable' ? 'Yes, someone received it.' : 'No invented customer broke this.'));
     out.push(el('p', { className: 'quiet' }, `Checked with ${report.tried.toLocaleString()} customers whose timing is built around this account's own delays. That is strong evidence, and it is not a proof.`));
   }
 
-  const mine = (fixes ?? []).filter((f) => f.rule === picked);
-  if (!fixes && (dead || finding)) out.push(el('p', { className: 'quiet' }, 'Trying out fixes…'));
-  if (mine.length) out.push(el('section', { className: 'fixes' }, el('h3', {}, 'What would fix it'), ...mine.map((f) => el('div', { className: 'fix' },
-    el('p', {}, f.change),
-    el('p', { className: 'quiet' }, f.works ? 'Searched again with this change: the rule holds.' : 'Searched again with this change: not enough by itself.',
-      f.breaks.length > 0 && ` It also breaks: ${f.breaks.map((id) => describeRule(rules.find((r) => r.id === id)!, account)).join('; ')}.`),
-    el('button', { type: 'button', onclick: () => { account = { ...account, flows: account.flows.map((x) => (x.id === f.flow ? f.fixed : x)) }; applied.push(f); ask(); } }, 'Apply and search again'))),
-  ));
   if (applied.length || report.findings.length + report.unreachable.length > 0) out.push(el('section', { className: 'applied' },
     applied.length > 0 && el('h3', {}, `Changes made here (${applied.length})`),
     applied.length > 0 && el('ol', {}, ...applied.map((a) => el('li', {}, a.change))),
@@ -122,6 +114,16 @@ function renderMain() {
       applied.length > 0 && el('button', { type: 'button', onclick: () => { account = original; applied = []; ask(); } }, 'Undo all'))));
   if (report.assumptions.length) out.push(el('p', { className: 'quiet' }, `Assumed true, because Rehearsal cannot know them: ${report.assumptions.join('; ')}.`));
   $('main').replaceChildren(...out.filter((c): c is Node => !!c && typeof c !== 'string'));
+}
+
+function fixesFor(fixes: Answer['fixes']): HTMLElement | false {
+  if (!fixes) return el('p', { className: 'quiet' }, 'Trying out fixes…');
+  const mine = fixes.filter((f) => f.rule === picked);
+  return mine.length > 0 && el('section', { className: 'fixes' }, el('h3', {}, 'What would fix it'), ...mine.map((f) => el('div', { className: 'fix' },
+    el('p', {}, f.change),
+    el('p', { className: 'quiet' }, f.works ? 'Searched again with this change: the rule holds.' : 'Searched again with this change: not enough by itself.',
+      f.breaks.length > 0 && ` It also breaks: ${f.breaks.map((id) => describeRule(rules.find((r) => r.id === id)!, account)).join('; ')}.`),
+    el('button', { type: 'button', onclick: () => { account = { ...account, flows: account.flows.map((x) => (x.id === f.flow ? f.fixed : x)) }; applied.push(f); ask(); } }, 'Apply and search again'))));
 }
 
 const flowName = (id: string) => account.flows.find((f) => f.id === id)?.name ?? id;
