@@ -11,7 +11,7 @@ export type Report = {
   findings: Finding[];
   /** Rules no generated customer broke. Evidence, not proof. */
   held: Rule[];
-  /** Messages nobody received, with the reasons they were skipped. */
+  /** Messages nobody received, with the reasons they were skipped, or the reasons customers never got into the flow. */
   unreachable: { rule: Rule; reasons: [string, number][] }[];
   assumptions: string[];
 };
@@ -130,6 +130,7 @@ function invent(a: Alphabet, r: ReturnType<typeof random>, start: number, zone: 
  * drop events, drop properties, use the account's own timezone, then close up the gaps.
  */
 export function shrink(rule: Rule, account: Account, found: Customer, options: Options): Customer {
+  const gaps = alphabet(account, options.include ?? 'live').gaps.filter((g) => g >= MINUTE).sort((a, b) => a - b);
   const fails = (c: Customer) => broken(rule, account, c, simulate(account, c, options)) !== null;
   let best = found;
   const attempt = (c: Customer) => { if (fails(c)) { best = c; return true; } return false; };
@@ -155,7 +156,7 @@ export function shrink(rule: Rule, account: Account, found: Customer, options: O
     if (best.timezone && best.timezone !== account.timezone && attempt({ ...best, timezone: account.timezone })) changed = true;
     for (let i = 1; i < best.events.length; i++) {
       const gap = best.events[i]!.at - best.events[i - 1]!.at;
-      for (const smaller of [0, MINUTE, 10 * MINUTE, HOUR, DAY]) {
+      for (const smaller of gaps) {
         if (smaller >= gap) break;
         if (attempt({ ...best, events: best.events.map((e, j) => (j >= i ? { ...e, at: e.at - gap + smaller } : e)) })) { changed = true; break; }
       }
@@ -172,6 +173,11 @@ export function search(account: Account, rules: Rule[], options: SearchOptions =
   const open = new Map(rules.map((x) => [x.id, x]));
   const reached = new Set<string>();
   const missed = new Map<string, Map<string, number>>();
+  const refused = new Map<string, Map<string, number>>();
+  const count = (m: typeof missed, key: string, why: string) => {
+    const reasons = m.get(key) ?? new Map<string, number>();
+    m.set(key, reasons.set(why, (reasons.get(why) ?? 0) + 1));
+  };
   const assumptions = new Set<string>();
   const findings: Finding[] = [];
 
@@ -182,13 +188,10 @@ export function search(account: Account, rules: Rule[], options: SearchOptions =
       const steps = simulate(account, customer, options);
       for (const s of steps) {
         if (s.assumed) assumptions.add(s.assumed);
+        if (s.outcome === 'refused') count(refused, s.flow, s.why);
         if (!s.action || !s.channel) continue;
         if (s.outcome === 'sent') reached.add(s.action);
-        else if (s.outcome === 'skipped') {
-          const reasons = missed.get(s.action) ?? new Map<string, number>();
-          reasons.set(s.why, (reasons.get(s.why) ?? 0) + 1);
-          missed.set(s.action, reasons);
-        }
+        else if (s.outcome === 'skipped') count(missed, s.action, s.why);
       }
       for (const rule of open.values()) {
         if (rule.rule === 'reachable' || !broken(rule, account, customer, steps)) continue;
@@ -204,7 +207,8 @@ export function search(account: Account, rules: Rule[], options: SearchOptions =
   const held: Rule[] = [];
   for (const rule of open.values()) {
     if (rule.rule === 'reachable' && !reached.has(rule.message)) {
-      unreachable.push({ rule, reasons: [...(missed.get(rule.message) ?? [])].sort((x, y) => y[1] - x[1]).slice(0, 3) });
+      const flow = account.flows.find((f) => f.definition.actions.some((a) => a.id === rule.message));
+      unreachable.push({ rule, reasons: [...(missed.get(rule.message) ?? refused.get(flow?.id ?? '') ?? [])].sort((x, y) => y[1] - x[1]).slice(0, 3) });
     } else held.push(rule);
   }
   return { tried, seed, findings, held, unreachable, assumptions: [...assumptions] };

@@ -6,6 +6,8 @@ export type View = {
   now: number;
   /** When this run of the flow began, for "since starting this flow". */
   flowStart: number;
+  /** How many events came before this run, its own trigger included. The trigger counts "over all time" but not "since starting this flow". */
+  eventsBefore: number;
   /** Metric events that have already happened, oldest first. */
   events: { at: number; metric: string; properties: Record<string, unknown> }[];
   properties: Record<string, unknown>;
@@ -137,9 +139,10 @@ function check(c: Condition, view: View): boolean | null {
       const filters = (c.metric_filters as { property: string; filter: Filter }[] | null) ?? [];
       let count = 0;
       let sum = 0;
-      for (const e of view.events) {
-        if (e.metric !== c.metric_id) continue;
-        const inside = inTimeframe(c.timeframe_filter as Filter, e.at, view.now, view.flowStart);
+      const timeframe = c.timeframe_filter as Filter;
+      for (const [i, e] of view.events.entries()) {
+        if (e.metric !== c.metric_id || (timeframe.operator === 'flow-start' && i < view.eventsBefore)) continue;
+        const inside = inTimeframe(timeframe, e.at, view.now, view.flowStart);
         if (inside === null) return null;
         if (!inside) continue;
         let ok = true;

@@ -39,7 +39,7 @@ export function print(report: Report, account: Account): string {
   }
   for (const u of report.unreachable) {
     out.push(`DEAD  ${describeRule(u.rule, account)}: nobody did`);
-    out.push(...(u.reasons.length ? u.reasons.map(([why, n]) => `      ${n} skipped: ${why}`) : ['      No customer got as far as this step.']), '');
+    out.push(...(u.reasons.length ? u.reasons.map(([why, n]) => `      ${n} times: ${why}`) : ['      No customer got as far as this step.']), '');
   }
   for (const r of report.held) out.push(`ok    ${describeRule(r, account)}`);
   if (report.assumptions.length) out.push('', `Assumed true, because Rehearsal cannot know them: ${report.assumptions.join('; ')}`);

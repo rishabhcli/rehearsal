@@ -68,3 +68,13 @@ test('drafts stay out unless asked for', () => {
   assert.equal(search(account([flow]), [quiet], { runs: 500 }).findings.length, 0);
   assert.equal(search(account([flow]), [quiet], { runs: 3000, include: 'all' }).findings.length, 1);
 });
+
+test('catches Smart Sending swallowing an order email because another flow mailed first', () => {
+  const thanks = metricFlow('T', 'Thanks', 'ORDER', [send('t', null, 'Thank you')]);
+  const rule: Rule = { id: 'r', rule: 'always-gets', metric: 'ORDER', message: 't', hours: 1 };
+  assert.deepEqual(suggestRules(account([thanks])).filter((r) => r.rule === 'always-gets').map((r) => r.rule === 'always-gets' && r.message), ['t']);
+  const [finding] = search(account([cart(false), thanks]), [rule], { runs: 2000 }).findings;
+  assert.match(finding!.violation.says, /never went out.*Smart Sending/);
+  const fixed = metricFlow('T', 'Thanks', 'ORDER', [send('t', null, 'Thank you', { transactional: true })]);
+  assert.equal(search(account([cart(false), fixed]), [rule], { runs: 2000 }).findings.length, 0);
+});

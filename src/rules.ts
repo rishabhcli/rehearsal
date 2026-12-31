@@ -6,6 +6,7 @@ export type Rule =
   | { id: string; rule: 'quiet-after'; flow: string; metric: string; forDays?: number }
   | { id: string; rule: 'max-messages'; channel?: Channel; max: number; hours: number }
   | { id: string; rule: 'not-both'; messages: [string, string]; hours: number }
+  | { id: string; rule: 'always-gets'; metric: string; message: string; hours: number }
   | { id: string; rule: 'reachable'; message: string };
 
 export type Violation = { rule: string; at: number; says: string; steps: number[] };
@@ -46,21 +47,36 @@ export function broken(rule: Rule, account: Account, customer: Customer, steps: 
       }
       return null;
     }
+    case 'always-gets': {
+      const flow = account.flows.find((f) => f.definition.actions.some((a) => a.id === rule.message));
+      for (const e of customer.events) {
+        if (e.kind !== 'metric' || e.metric !== rule.metric) continue;
+        if (sent.some((s) => s.action === rule.message && s.at >= e.at && s.at - e.at <= rule.hours * HOUR)) continue;
+        // Someone who opted out was never owed a marketing message, so only judge customers it could have reached.
+        const i = steps.findIndex((s) => s.flow === flow?.id && s.at >= e.at && s.at - e.at <= rule.hours * HOUR && (s.outcome === 'refused' || (s.outcome === 'skipped' && s.action === rule.message)));
+        const miss = steps[i];
+        if (!miss || /consent/.test(miss.why)) continue;
+        return { rule: rule.id, at: miss.at, steps: [i], says: `"${name(account, rule.message)}" never went out after ${account.metrics[rule.metric] ?? rule.metric}. ${miss.why}` };
+      }
+      return null;
+    }
     case 'reachable': return null;
   }
 }
 
+function name(account: Account, id: string): string {
+  for (const f of account.flows) for (const a of f.definition.actions) if (a.id === id) return a.data?.message?.name ?? id;
+  return id;
+}
+
 export function describeRule(rule: Rule, account: Account): string {
   const flow = (id: string) => account.flows.find((f) => f.id === id)?.name ?? id;
-  const message = (id: string) => {
-    for (const f of account.flows) for (const a of f.definition.actions) if (a.id === id) return a.data?.message?.name ?? id;
-    return id;
-  };
   switch (rule.rule) {
     case 'quiet-after': return `${flow(rule.flow)} goes quiet after ${account.metrics[rule.metric] ?? rule.metric}`;
     case 'max-messages': return `No more than ${rule.max} ${rule.channel ?? ''} message${rule.max === 1 ? '' : 's'} in ${rule.hours} hours`.replace('  ', ' ');
-    case 'not-both': return `Never both "${message(rule.messages[0])}" and "${message(rule.messages[1])}" within ${rule.hours} hours`;
-    case 'reachable': return `Someone can receive "${message(rule.message)}"`;
+    case 'not-both': return `Never both "${name(account, rule.messages[0])}" and "${name(account, rule.messages[1])}" within ${rule.hours} hours`;
+    case 'always-gets': return `Everyone who does ${account.metrics[rule.metric] ?? rule.metric} gets "${name(account, rule.message)}" within ${rule.hours} hour${rule.hours === 1 ? '' : 's'}`;
+    case 'reachable': return `Someone can receive "${name(account, rule.message)}"`;
   }
 }
 
@@ -75,6 +91,10 @@ export function suggestRules(account: Account, include: 'live' | 'all' = 'live')
     const trigger = f.definition.triggers[0];
     if (order && trigger?.type === 'metric' && /checkout|cart|browse|viewed|abandon/i.test(`${account.metrics[trigger.id ?? '']} ${f.name}`)) {
       rules.push({ id: `quiet-${f.id}`, rule: 'quiet-after', flow: f.id, metric: order });
+    }
+    const first = f.definition.actions.find((a) => a.id === f.definition.entry_action_id);
+    if (order && trigger?.type === 'metric' && trigger.id === order && first?.type === 'send-email') {
+      rules.push({ id: `receipt-${first.id}`, rule: 'always-gets', metric: order, message: first.id, hours: 1 });
     }
     for (const a of f.definition.actions) {
       if (a.data?.message && a.type.startsWith('send-') && (include === 'all' || a.data.status === 'live')) rules.push({ id: `reach-${a.id}`, rule: 'reachable', message: a.id });

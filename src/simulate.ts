@@ -15,7 +15,7 @@ export type Options = {
 };
 
 type Run = {
-  flow: Flow; n: number; start: number; actions: Map<string, Action>;
+  flow: Flow; n: number; start: number; eventsBefore: number; actions: Map<string, Action>;
   triggerProperties: Record<string, unknown>;
 };
 type Job = { at: number; order: number; run: Run; actionId: string | null };
@@ -52,9 +52,10 @@ export function simulate(account: Account, customer: Customer, options: Options 
     while (i > 0 && (jobs[i - 1]!.at > at)) i--;
     jobs.splice(i, 0, job);
   };
-  const view = (now: number, start: number, flowId: string, triggerProperties: Record<string, unknown>): View => ({
-    now, flowStart: start, events: past, properties, lists, consent: customer.consent, triggerProperties,
-    lastSent: (c) => lastSent.get(c), lastEntered: lastEntry.get(flowId),
+  const view = (now: number, run: Run): View => ({
+    now, flowStart: run.start, eventsBefore: run.eventsBefore, events: past, properties, lists,
+    consent: customer.consent, triggerProperties: run.triggerProperties,
+    lastSent: (c) => lastSent.get(c), lastEntered: lastEntry.get(run.flow.id),
   });
   const log = (at: number, run: Run, action: string | null, outcome: Step['outcome'], why: string, more: Partial<Step> = {}) =>
     void steps.push({ at, flow: run.flow.id, run: run.n, action, outcome, why, ...more });
@@ -63,8 +64,8 @@ export function simulate(account: Account, customer: Customer, options: Options 
     const { definition } = flow;
     const trigger = definition.triggers[0];
     const n = (runCount.get(flow.id) ?? 0) + 1;
-    const run: Run = { flow, n, start: at, triggerProperties, actions: new Map(definition.actions.map((a) => [a.id, a])) };
-    const v = view(at, at, flow.id, triggerProperties);
+    const run: Run = { flow, n, start: at, eventsBefore: past.length, triggerProperties, actions: new Map(definition.actions.map((a) => [a.id, a])) };
+    const v = view(at, run);
 
     if (trigger?.type === 'metric') {
       const filter = evaluate(trigger.trigger_filter, v, account.metrics);
@@ -91,7 +92,7 @@ export function simulate(account: Account, customer: Customer, options: Options 
   function perform({ at, run, actionId }: Job) {
     const action = actionId ? run.actions.get(actionId) : undefined;
     if (!action) return log(at, run, null, 'finished', 'Reached the end of the flow');
-    const v = view(at, run.start, run.flow.id, run.triggerProperties);
+    const v = view(at, run);
     const next = (id: string | null | undefined, when = at) => schedule(when, run, id ?? null);
     const data = action.data ?? {};
 

@@ -94,3 +94,20 @@ test('re-entry: once for lists by default, and a minimum gap when one is set (11
   const result = simulate(account([flow]), { events: [happens('VIEW', start), happens('VIEW', start + 5 * DAY), happens('VIEW', start + 31 * DAY)] });
   assert.deepEqual(result.filter((s) => s.outcome === 'entered' || s.outcome === 'refused').map((s) => s.outcome), ['entered', 'refused', 'entered']);
 });
+
+test('a Placed Order trigger does not count as "since starting this flow", so the help centre winback filter lets people in (115002775192)', () => {
+  const flow = metricFlow('F', 'Winback', 'ORDER', [wait('w', '1', { unit: 'days', value: 60 }), send('1', null, 'come back')], { profile_filter: all([zeroSinceStart('ORDER')]) });
+  const start = at(5, 9);
+  assert.deepEqual(sent([flow], { events: [happens('ORDER', start)] }), [['come back', 60 * 24]]);
+  assert.deepEqual(sent([flow], { events: [happens('ORDER', start), happens('ORDER', start + 10 * DAY)] }).map(([, h]) => h), [70 * 24], 'only the run started by the latest order still sends');
+});
+
+test('the same trigger does count "over all time", so zero-times-ever lets nobody in (community 1987)', () => {
+  const flow = metricFlow('F', 'Winback', 'ORDER', [send('1', null, 'come back')], { profile_filter: all([did('ORDER', 'equals', 0)]) });
+  assert.deepEqual(sent([flow], { events: [happens('ORDER', at(5, 9))] }), []);
+});
+
+test('first and repeat buyers are told apart by "Placed Order equals 1 over all time" (360028872611)', () => {
+  const flow = metricFlow('F', 'Thanks', 'ORDER', [split('s', 'new', 'back', all([did('ORDER', 'equals', 1)])), send('new', null, 'first', { transactional: true }), send('back', null, 'repeat', { transactional: true })]);
+  assert.deepEqual(sent([flow], { events: [happens('ORDER', at(5, 9)), happens('ORDER', at(6, 9))] }).map(([m]) => m), ['first', 'repeat']);
+});
