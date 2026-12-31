@@ -81,7 +81,7 @@ for (const r of ready) {
   const klaviyo = marksIn(Object.keys(profile.attributes.properties as object));
   const simulated = predicted(r);
   results.push({ id: r.s.id, asks: r.s.asks, simulated, klaviyo, same: JSON.stringify(simulated) === JSON.stringify(klaviyo) });
-  await k.setFlowStatus(r.flow.id, 'draft');
+  await k.request('DELETE', `/flows/${r.flow.id}`);
 }
 writeFileSync('conformance/results.json', `${JSON.stringify({ ranAt: new Date().toISOString(), revision: '2026-10-15', results }, null, 2)}\n`);
 for (const r of results) console.log(`${r.same ? 'same' : 'DIFF'}  ${r.id}: Klaviyo [${r.klaviyo}] simulator [${r.simulated}]`);
