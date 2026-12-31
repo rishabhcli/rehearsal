@@ -4,6 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { matches } from '../src/filters.ts';
 import { simulate } from '../src/simulate.ts';
 import { DAY, HOUR, MINUTE, endOfDelay, fromWallClock, wallClock, weekday } from '../src/time.ts';
 import type { Customer, Flow } from '../src/types.ts';
@@ -110,4 +111,11 @@ test('the same trigger does count "over all time", so zero-times-ever lets nobod
 test('first and repeat buyers are told apart by "Placed Order equals 1 over all time" (360028872611)', () => {
   const flow = metricFlow('F', 'Thanks', 'ORDER', [split('s', 'new', 'back', all([did('ORDER', 'equals', 1)])), send('new', null, 'first', { transactional: true }), send('back', null, 'repeat', { transactional: true })]);
   assert.deepEqual(sent([flow], { events: [happens('ORDER', at(5, 9)), happens('ORDER', at(6, 9))] }).map(([m]) => m), ['first', 'repeat']);
+});
+
+test('a customer with no value passes negative text filters but not a negative number filter (measured on Klaviyo, see conformance/)', () => {
+  for (const operator of ['not-equals', 'not-contains', 'not-starts-with', 'not-ends-with']) assert.equal(matches({ type: 'string', operator, value: 'gold' }, undefined, 0), true, operator);
+  assert.equal(matches({ type: 'string', operator: 'not-in', value: ['gold'] }, undefined, 0), true);
+  assert.equal(matches({ type: 'string', operator: 'equals', value: 'gold' }, undefined, 0), false);
+  assert.equal(matches({ type: 'numeric', operator: 'not-equals', value: 5 }, undefined, 0), false);
 });

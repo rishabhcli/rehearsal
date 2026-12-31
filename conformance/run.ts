@@ -4,7 +4,7 @@
  * Each scenario gets its own metrics and its own profile with an external id and no address, so runs cannot disturb
  * each other and nobody can be messaged. (Klaviyo quietly drops events for example.com addresses.)
  */
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { Klaviyo, forCreate } from '../src/klaviyo.ts';
 import { simulate } from '../src/simulate.ts';
 import { propertyName } from '../src/filters.ts';
@@ -21,7 +21,7 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 const log = (...x: unknown[]) => console.error(new Date().toISOString().slice(11, 19), ...x);
 
 type Ready = { s: Scenario; names: Record<'CART' | 'ORDER', string>; ids: Record<'CART' | 'ORDER', string>; profile: string; flow: Flow };
-type Result = { id: string; asks: string; simulated: string[]; klaviyo: string[]; same: boolean };
+type Result = { ranAt: string; id: string; asks: string; simulated: string[]; klaviyo: string[]; same: boolean };
 
 async function metricId(name: string): Promise<string> {
   for (let i = 0; i < 40; i++) {
@@ -38,7 +38,7 @@ async function prepare(s: Scenario): Promise<Ready> {
   for (const n of Object.values(names)) await k.track(n, `rehearsal-seed-${stamp}`);
   const ids = { CART: await metricId(names.CART), ORDER: await metricId(names.ORDER) };
   const flow = await k.createFlow(`Rehearsal ${stamp} ${s.id}`, forCreate(s.build(ids)));
-  await k.setFlowStatus(flow.id, 'live');
+  if (!s.keepSteps) await k.setFlowStatus(flow.id, 'live');
   log('live:', s.id);
   return { s, names, ids, profile: `rehearsal-${stamp}-${s.id}`, flow: await k.flow(flow.id) };
 }
@@ -80,9 +80,13 @@ for (const r of ready) {
   if (!profile) throw new Error(`Klaviyo has no profile ${r.profile}`);
   const klaviyo = marksIn(Object.keys(profile.attributes.properties as object));
   const simulated = predicted(r);
-  results.push({ id: r.s.id, asks: r.s.asks, simulated, klaviyo, same: JSON.stringify(simulated) === JSON.stringify(klaviyo) });
+  results.push({ ranAt: new Date().toISOString(), id: r.s.id, asks: r.s.asks, simulated, klaviyo, same: JSON.stringify(simulated) === JSON.stringify(klaviyo) });
   await k.request('DELETE', `/flows/${r.flow.id}`);
 }
-writeFileSync('conformance/results.json', `${JSON.stringify({ ranAt: new Date().toISOString(), revision: '2026-10-15', results }, null, 2)}\n`);
+// Scenarios can be run one at a time, so earlier results for the others are kept.
+const file = 'conformance/results.json';
+const kept = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { results: Result[] }).results : [];
+const merged = scenarios.flatMap((s) => results.find((r) => r.id === s.id) ?? kept.find((r) => r.id === s.id) ?? []);
+writeFileSync(file, `${JSON.stringify({ results: merged }, null, 2)}\n`);
 for (const r of results) console.log(`${r.same ? 'same' : 'DIFF'}  ${r.id}: Klaviyo [${r.klaviyo}] simulator [${r.simulated}]`);
 process.exitCode = results.every((r) => r.same) ? 0 : 1;

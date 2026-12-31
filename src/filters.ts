@@ -46,8 +46,9 @@ export function matches(filter: Filter, value: unknown, now: number): boolean | 
     return null;
   }
   if (type === 'string') {
-    // Klaviyo needs an explicit "is not set" group for missing values, so a missing value fails even the negative operators.
-    if (value === undefined || value === null) return false;
+    // Measured on Klaviyo (conformance: missing-property, missing-other-operators): somebody with no value passes every
+    // negative text operator. A numeric "not equal" does not work that way, and is false above.
+    if (value === undefined || value === null) return operator.startsWith('not-');
     const s = String(value);
     const v = filter.value;
     const t = String(v);

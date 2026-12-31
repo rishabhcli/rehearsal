@@ -103,7 +103,7 @@ function renderMain() {
     out.push(el('ul', { className: 'reasons' }, ...dead.reasons.map(([why, n]) => el('li', {}, el('b', {}, n.toLocaleString()), ` ${why}`))), fixesFor(fixes));
   } else {
     out.push(el('h2', { className: 'good' }, rule.rule === 'reachable' ? 'Yes, someone received it.' : 'No invented customer broke this.'));
-    out.push(el('p', { className: 'quiet' }, `Checked with ${report.tried.toLocaleString()} customers whose timing is built around this account's own delays. That is strong evidence, and it is not a proof.`));
+    if (rule.rule !== 'reachable') out.push(el('p', { className: 'quiet' }, `Checked with ${report.tried.toLocaleString()} customers whose timing is built around this account's own delays. That is strong evidence, and it is not a proof.`));
   }
 
   if (applied.length || report.findings.length + report.unreachable.length > 0) out.push(el('section', { className: 'applied' },
