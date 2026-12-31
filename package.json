@@ -1,0 +1,16 @@
+{
+  "name": "rehearsal",
+  "version": "0.1.0",
+  "description": "Pre-launch tests for Klaviyo flows. Finds the customer who gets the wrong message before a real one does.",
+  "type": "module",
+  "license": "MIT",
+  "engines": { "node": ">=22.18" },
+  "bin": { "rehearsal": "./src/cli.ts" },
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "build": "node web/build.ts",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": { "@types/node": "^24.0.0", "esbuild": "^0.28.2", "typescript": "^7.1.2" }
+}
