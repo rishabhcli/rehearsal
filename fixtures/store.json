@@ -1,0 +1,475 @@
+{
+  "name": "Kettle & Fern (made-up store)",
+  "timezone": "America/Los_Angeles",
+  "pulledAt": "2026-12-30T00:00:00Z",
+  "smartSending": {
+    "email": 16,
+    "sms": 24,
+    "push": 24
+  },
+  "metrics": {
+    "VIEW": "Viewed Product",
+    "CART": "Started Checkout",
+    "ORDER": "Placed Order"
+  },
+  "lists": {
+    "NEWS": "Newsletter"
+  },
+  "segments": {},
+  "flows": [
+    {
+      "id": "welcome",
+      "name": "Welcome series",
+      "status": "live",
+      "definition": {
+        "triggers": [
+          {
+            "type": "list",
+            "id": "NEWS"
+          }
+        ],
+        "profile_filter": null,
+        "actions": [
+          {
+            "id": "w1",
+            "type": "send-email",
+            "links": {
+              "next": "wd1"
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "Welcome to Kettle & Fern",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          },
+          {
+            "id": "wd1",
+            "type": "time-delay",
+            "links": {
+              "next": "w2"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "days",
+              "value": 2
+            }
+          },
+          {
+            "id": "w2",
+            "type": "send-email",
+            "links": {
+              "next": "wd2"
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "How we pick our teas",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          },
+          {
+            "id": "wd2",
+            "type": "time-delay",
+            "links": {
+              "next": "w3"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": "10:00:00",
+              "delay_until_weekdays": null,
+              "unit": "days",
+              "value": 3
+            }
+          },
+          {
+            "id": "w3",
+            "type": "send-email",
+            "links": {
+              "next": null
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "10% off your first order",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          }
+        ],
+        "entry_action_id": "w1"
+      }
+    },
+    {
+      "id": "browse",
+      "name": "Browse abandonment",
+      "status": "live",
+      "definition": {
+        "triggers": [
+          {
+            "type": "metric",
+            "id": "VIEW",
+            "trigger_filter": null
+          }
+        ],
+        "profile_filter": {
+          "condition_groups": [
+            {
+              "conditions": [
+                {
+                  "type": "profile-metric",
+                  "metric_id": "CART",
+                  "measurement": "count",
+                  "measurement_filter": {
+                    "type": "numeric",
+                    "operator": "equals",
+                    "value": 0
+                  },
+                  "timeframe_filter": {
+                    "type": "date",
+                    "operator": "flow-start"
+                  },
+                  "metric_filters": null
+                }
+              ]
+            }
+          ]
+        },
+        "actions": [
+          {
+            "id": "bd1",
+            "type": "time-delay",
+            "links": {
+              "next": "b1"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "hours",
+              "value": 2
+            }
+          },
+          {
+            "id": "b1",
+            "type": "send-email",
+            "links": {
+              "next": null
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "Still thinking it over?",
+                "smart_sending_enabled": false,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          }
+        ],
+        "entry_action_id": "bd1",
+        "reentry_criteria": {
+          "duration": 7,
+          "unit": "day"
+        }
+      }
+    },
+    {
+      "id": "cart",
+      "name": "Abandoned checkout",
+      "status": "live",
+      "definition": {
+        "triggers": [
+          {
+            "type": "metric",
+            "id": "CART",
+            "trigger_filter": null
+          }
+        ],
+        "profile_filter": null,
+        "actions": [
+          {
+            "id": "cd1",
+            "type": "time-delay",
+            "links": {
+              "next": "cs"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "hours",
+              "value": 4
+            }
+          },
+          {
+            "id": "cs",
+            "type": "conditional-split",
+            "links": {
+              "next_if_true": null,
+              "next_if_false": "c1"
+            },
+            "data": {
+              "profile_filter": {
+                "condition_groups": [
+                  {
+                    "conditions": [
+                      {
+                        "type": "profile-metric",
+                        "metric_id": "ORDER",
+                        "measurement": "count",
+                        "measurement_filter": {
+                          "type": "numeric",
+                          "operator": "greater-than",
+                          "value": 0
+                        },
+                        "timeframe_filter": {
+                          "type": "date",
+                          "operator": "flow-start"
+                        },
+                        "metric_filters": null
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          },
+          {
+            "id": "c1",
+            "type": "send-email",
+            "links": {
+              "next": "cd2"
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "You left something behind",
+                "smart_sending_enabled": false,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          },
+          {
+            "id": "cd2",
+            "type": "time-delay",
+            "links": {
+              "next": "c2"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "days",
+              "value": 1
+            }
+          },
+          {
+            "id": "c2",
+            "type": "send-email",
+            "links": {
+              "next": "cd3"
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "Your cart, plus free shipping",
+                "smart_sending_enabled": false,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          },
+          {
+            "id": "cd3",
+            "type": "time-delay",
+            "links": {
+              "next": "c3"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "hours",
+              "value": 2
+            }
+          },
+          {
+            "id": "c3",
+            "type": "send-sms",
+            "links": {
+              "next": null
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "Last call on your cart",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          }
+        ],
+        "entry_action_id": "cd1",
+        "reentry_criteria": {
+          "duration": 1,
+          "unit": "day"
+        }
+      }
+    },
+    {
+      "id": "thanks",
+      "name": "Post-purchase",
+      "status": "live",
+      "definition": {
+        "triggers": [
+          {
+            "type": "metric",
+            "id": "ORDER",
+            "trigger_filter": null
+          }
+        ],
+        "profile_filter": null,
+        "actions": [
+          {
+            "id": "t1",
+            "type": "send-email",
+            "links": {
+              "next": "td1"
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "Thank you for your order",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          },
+          {
+            "id": "td1",
+            "type": "time-delay",
+            "links": {
+              "next": "t2"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "days",
+              "value": 7
+            }
+          },
+          {
+            "id": "t2",
+            "type": "send-email",
+            "links": {
+              "next": null
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "How was the tea?",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          }
+        ],
+        "entry_action_id": "t1"
+      }
+    },
+    {
+      "id": "winback",
+      "name": "Win back",
+      "status": "live",
+      "definition": {
+        "triggers": [
+          {
+            "type": "metric",
+            "id": "ORDER",
+            "trigger_filter": null
+          }
+        ],
+        "profile_filter": {
+          "condition_groups": [
+            {
+              "conditions": [
+                {
+                  "type": "profile-metric",
+                  "metric_id": "ORDER",
+                  "measurement": "count",
+                  "measurement_filter": {
+                    "type": "numeric",
+                    "operator": "equals",
+                    "value": 0
+                  },
+                  "timeframe_filter": {
+                    "type": "date",
+                    "operator": "alltime"
+                  },
+                  "metric_filters": null
+                }
+              ]
+            }
+          ]
+        },
+        "actions": [
+          {
+            "id": "kd1",
+            "type": "time-delay",
+            "links": {
+              "next": "k1"
+            },
+            "data": {
+              "secondary_value": 0,
+              "timezone": "profile",
+              "delay_until_time": null,
+              "delay_until_weekdays": null,
+              "unit": "days",
+              "value": 60
+            }
+          },
+          {
+            "id": "k1",
+            "type": "send-email",
+            "links": {
+              "next": null
+            },
+            "data": {
+              "status": "live",
+              "message": {
+                "name": "We saved you a cup",
+                "smart_sending_enabled": true,
+                "transactional": false,
+                "additional_filters": null
+              }
+            }
+          }
+        ],
+        "entry_action_id": "kd1"
+      }
+    }
+  ]
+}
