@@ -1,0 +1,120 @@
+{
+  "results": [
+    {
+      "ranAt": "2026-12-31T02:01:18.021Z",
+      "id": "late-buyer",
+      "asks": "Someone buys after the split but before the last step. Does the last step still run?",
+      "simulated": [
+        "first",
+        "last"
+      ],
+      "klaviyo": [
+        "first",
+        "last"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:18.612Z",
+      "id": "late-buyer-filtered",
+      "asks": "The same customer, with the recommended profile filter on the flow.",
+      "simulated": [
+        "first"
+      ],
+      "klaviyo": [
+        "first"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:19.196Z",
+      "id": "trigger-since-start",
+      "asks": "Does the order that starts a flow count as an order \"since starting this flow\"?",
+      "simulated": [
+        "in"
+      ],
+      "klaviyo": [
+        "in"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:19.926Z",
+      "id": "trigger-all-time",
+      "asks": "Does the order that starts a flow count as an order \"over all time\"?",
+      "simulated": [
+        "counted"
+      ],
+      "klaviyo": [
+        "counted"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:20.593Z",
+      "id": "missing-property",
+      "asks": "Does \"tier is not gold\" match a customer with no tier at all?",
+      "simulated": [
+        "yes"
+      ],
+      "klaviyo": [
+        "yes"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:21.265Z",
+      "id": "missing-other-operators",
+      "asks": "The same question for \"does not contain\", \"does not start with\", \"does not end with\", \"is none of\" and a number that is not 5.",
+      "simulated": [
+        "not_contains",
+        "not_ends",
+        "not_in",
+        "not_starts"
+      ],
+      "klaviyo": [
+        "not_contains",
+        "not_ends",
+        "not_in",
+        "not_starts"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:21.909Z",
+      "id": "missing-flow-filter",
+      "asks": "And when \"tier is not gold\" is the filter of the whole flow?",
+      "simulated": [
+        "in"
+      ],
+      "klaviyo": [
+        "in"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:22.643Z",
+      "id": "two-starts",
+      "asks": "A customer triggers a flow twice in two minutes with no re-entry limit. Do both runs finish?",
+      "simulated": [
+        "twice"
+      ],
+      "klaviyo": [
+        "twice"
+      ],
+      "same": true
+    },
+    {
+      "ranAt": "2026-12-31T02:01:23.403Z",
+      "id": "draft-step",
+      "asks": "A live flow has one step still in draft. Does the customer carry on past it?",
+      "simulated": [
+        "after"
+      ],
+      "klaviyo": [
+        "after"
+      ],
+      "same": true
+    }
+  ]
+}

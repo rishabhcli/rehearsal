@@ -2,7 +2,9 @@
 
 Pre-launch tests for Klaviyo flows. Rehearsal reads every flow in an account, plays thousands of invented customers through all of them at once, and shows you the one who gets the wrong message.
 
-Try it in the browser: https://rehearsal-klaviyo.pages.dev (a made-up tea shop is loaded, no account needed)
+[Try the tea shop](https://rehearsal-klaviyo.pages.dev) · [Watch the 85-second demo](https://rehearsal-klaviyo.pages.dev/rehearsal.mp4) · [Read the captions](docs/rehearsal.srt)
+
+No account or key needed. The sample shop has five flows and 15 checks. Start with **Abandoned checkout goes quiet after Placed Order**. Move the purchase from 4 hours 1 minute to 3 hours and the mistake disappears. Select **Back to the one we found**, then **Apply every fix** to rerun the checks with five changes. The browser saves nothing to Klaviyo.
 
 ![A customer starts a checkout, gets a reminder, buys one minute later, and is still offered free shipping on the cart the next day. The order thank-you is skipped.](docs/finding.jpg)
 
@@ -16,7 +18,7 @@ The mistakes that matter happen between steps and between flows:
 - That cart reminder starts the Smart Sending timer, so the order thank-you, in a different flow, is skipped. The customer paid and heard nothing except an offer on a cart they no longer have.
 - A win-back flow starts on Placed Order and is filtered to people with zero orders over all time. The order that starts it counts, so nobody ever gets in, and nothing reports an error.
 
-Each flow looks right by itself. Today you find these when a customer writes in.
+Each flow looks right by itself. The timeline shows how a change in one flow affects another.
 
 ## Solution overview
 
@@ -39,15 +41,17 @@ FAIL  Abandoned checkout goes quiet after Placed Order
 
 ## Does the simulator match Klaviyo?
 
-A test tool that guesses is worse than none, so this is checked in two ways.
+The engine has two sets of checks.
 
 **Against the documentation.** `test/docs.test.ts` turns worked examples from Klaviyo's help centre into tests, each with its article number: persons A and B and the 3 PM delay, John and the Monday/Wednesday/Friday delay, the Smart Sending tables, profile filters that are checked before every action, splits that are decided once.
 
-**Against Klaviyo itself.** `conformance/run.ts` creates small flows in a test account through the Flows API, sets them live, sends events through the Events API, and compares what happened to real profiles with what the simulator predicted from the same definition.
+**Against Klaviyo itself.** `conformance/run.ts` creates small flows in a test account through the Flows API, sets them live, sends events through the Events API, and compares what happened to synthetic profiles with what the simulator predicted from the same definition.
 
-<!-- conformance -->
+On December 31, 2026 at 02:01 UTC, all nine scenarios matched in a Klaviyo test account. In the first run the simulator got a missing property wrong: Klaviyo treats a missing tier as a match for "tier is not gold." After correcting the negative text comparisons, the full rerun matched. [Read the nine results](conformance/results.json).
 
-The profiles have an external id and no address, and the steps set a profile property instead of sending, so nobody can be messaged. Smart Sending is therefore covered by the documentation tests only.
+To reproduce that comparison in a **dedicated test account**, run `node --env-file=.env conformance/run.ts`. The test key needs write access to flows, events and profiles, plus read access to metrics, flows and profiles. It temporarily activates test flows and deletes them after the comparison. Synthetic profiles and metrics can remain. Allow about 15 minutes.
+
+The test profiles have an external ID and no address. The flows set profile properties instead of sending messages. Only the documentation tests cover Smart Sending.
 
 ## Architecture and design decisions
 
@@ -68,7 +72,7 @@ The profiles have an external id and no address, and the steps set a profile pro
 - **Writes are never retried after a server error.** Create Flow can answer 504 and still create the flow, so a retry could make two.
 - **No runtime dependencies.** Node runs the TypeScript directly.
 
-"Held" means no invented customer broke the rule. That is strong evidence and not a proof.
+"Held" means no invented customer broke the rule. A different timeline can still fail.
 
 ## Klaviyo API usage
 
@@ -90,10 +94,12 @@ Needs Node 22.18 or newer.
 ```bash
 git clone https://github.com/rishabhcli/rehearsal
 cd rehearsal
-npm install
+npm ci
 npm run check                                              # types, tests, web build
 node src/cli.ts test --account fixtures/store.json         # the sample store, no key needed
 ```
+
+The sample intentionally fails. `node src/cli.ts fix --account fixtures/store.json` previews the fixes locally without a key.
 
 With your own account, put a private key in `.env` as `KLAVIYO_API_KEY=...`. It needs read access to accounts, flows, lists, metrics and segments, and write access to flows only for `fix --push`.
 
@@ -118,10 +124,11 @@ node src/cli.ts fix              # add --push (with --env-file=.env) to save dra
 
 ## How AI was used
 
-I used an AI coding assistant (Claude) to write most of the code, tests and documentation in this repository, working from Klaviyo's public documentation. The product itself contains no AI: the search is seeded and gives the same answer every time.
+AI agents working in Aside developed this project from the initial idea through the demo. Claude generated the simulator, API client, tests, browser interface and first documentation draft. ChatGPT reviewed the test output and finished the screen recording, documentation and deployment. The simulator itself makes no model calls. The same inputs and seed produce the same timeline.
 
 ## Third-party material
 
-TypeScript and esbuild (development only). The rules for how flows behave come from Klaviyo's help centre and developer documentation. The tea shop is invented.
-
-MIT licence.
+- The flow definitions and documented behavior follow [Klaviyo's developer documentation](https://developers.klaviyo.com/) and [Help Center](https://help.klaviyo.com/). The final draft view in the recording shows Klaviyo's interface in a test account. The store, profiles and events are synthetic.
+- Node.js runs the code. TypeScript, @types/node and esbuild are development tools. The exact versions and transitive packages are in [package-lock.json](package-lock.json). No third-party runtime libraries are required.
+- Playwright with Chromium captured the screens. FFmpeg encoded the silent MP4. The recording uses no stock footage or music. GitHub Actions runs the checks and Cloudflare Pages hosts the demo.
+- No earlier personal project was incorporated. The repository code is under the [MIT license](LICENSE).

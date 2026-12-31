@@ -1,0 +1,55 @@
+1
+00:00:00,000 --> 00:00:05,000
+This shopper bought the tea. Why is the store still sending her cart reminders?
+
+2
+00:00:05,000 --> 00:00:11,000
+Rehearsal runs 20,000 simulated customers through five Klaviyo flows at once. Here is one failing example, reduced to two events.
+
+3
+00:00:11,000 --> 00:00:18,000
+Four hours after checkout started, the flow saw no order and sent a reminder.
+
+4
+00:00:18,000 --> 00:00:21,000
+One minute later, she bought the tea.
+
+5
+00:00:21,000 --> 00:00:28,000
+The split only checked once. The next day she got a free shipping offer on the order she had already paid for.
+
+6
+00:00:28,000 --> 00:00:35,000
+And the reminder started a Smart Sending timer, so the thank-you email in a separate flow was skipped.
+
+7
+00:00:35,000 --> 00:00:41,000
+Move the order to three hours. That test passes, even though the original bug is still there.
+
+8
+00:00:41,000 --> 00:00:48,000
+A profile filter checks for an order before each step. Rehearsal tests the change with a fresh set of customers.
+
+9
+00:00:48,000 --> 00:00:55,000
+It also finds messages that can never be sent. The order that starts this win-back flow fails the flow's own filter.
+
+10
+00:00:55,000 --> 00:01:00,000
+After five changes, all 15 checks pass for the simulated customers.
+
+11
+00:01:00,000 --> 00:01:07,000
+The same engine on a real Klaviyo account. Pull gets the flow definitions from the Flows API without reading customer profiles.
+
+12
+00:01:07,000 --> 00:01:14,000
+The fix command can save the changes to Klaviyo as new drafts. It leaves the original flows alone.
+
+13
+00:01:14,000 --> 00:01:19,000
+Here is the new post-purchase draft in the Klaviyo test account.
+
+14
+00:01:19,000 --> 00:01:25,000
+Try the tea shop at rehearsal-klaviyo.pages.dev. It runs entirely in your browser.
