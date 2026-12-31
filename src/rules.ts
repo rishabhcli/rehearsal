@@ -51,7 +51,8 @@ export function broken(rule: Rule, account: Account, customer: Customer, steps: 
       const flow = account.flows.find((f) => f.definition.actions.some((a) => a.id === rule.message));
       for (const e of customer.events) {
         if (e.kind !== 'metric' || e.metric !== rule.metric) continue;
-        if (sent.some((s) => s.action === rule.message && s.at >= e.at && s.at - e.at <= rule.hours * HOUR)) continue;
+        // A second order minutes later does not need a second copy, so one sent in the day before counts too.
+        if (sent.some((s) => s.action === rule.message && s.at >= e.at - DAY && s.at - e.at <= rule.hours * HOUR)) continue;
         // Someone who opted out was never owed a marketing message, so only judge customers it could have reached.
         const i = steps.findIndex((s) => s.flow === flow?.id && s.at >= e.at && s.at - e.at <= rule.hours * HOUR && (s.outcome === 'refused' || (s.outcome === 'skipped' && s.action === rule.message)));
         const miss = steps[i];
